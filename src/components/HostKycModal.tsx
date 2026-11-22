@@ -60,6 +60,8 @@ export const HostKycModal: React.FC<HostKycModalProps> = ({
       setActionLoading(true);
       await api.approveHostKyc(hostId);
       onNotify('success', 'Host Full KYC Verified', 'The host has been verified and their listing privileges unlocked.');
+      const res = await api.getHostKyc(hostId);
+      setData(res);
       onRefresh();
       onClose();
     } catch (err: any) {
@@ -147,14 +149,15 @@ export const HostKycModal: React.FC<HostKycModalProps> = ({
                 <h3 className="text-lg font-bold text-white tracking-tight">Host Verification & Document Inspection</h3>
                 {data && (
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${data.kyc?.status === 'VERIFIED'
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      (data.user?.kyc_status === 'VERIFIED' || data.kyc?.status === 'VERIFIED')
                         ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                        : data.kyc?.status === 'FAILED'
+                        : (data.user?.kyc_status === 'FAILED' || data.kyc?.status === 'FAILED')
                           ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                           : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                      }`}
+                    }`}
                   >
-                    {data.kyc?.status || 'PENDING'}
+                    {(data.user?.kyc_status === 'VERIFIED' || data.kyc?.status === 'VERIFIED') ? 'VERIFIED' : (data.user?.kyc_status || 'PENDING')}
                   </span>
                 )}
               </div>
@@ -788,11 +791,35 @@ export const HostKycModal: React.FC<HostKycModalProps> = ({
           </button>
 
           <div className="flex items-center space-x-3">
-            {data && (data.kyc?.status === 'VERIFIED' || data.user?.kyc_status === 'VERIFIED') && (
-              <div className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
-                <CheckCircle className="w-4 h-4" />
-                <span>Status: Verified</span>
-              </div>
+            {data && (data.user?.kyc_status === 'VERIFIED' || data.kyc?.status === 'VERIFIED') ? (
+              <>
+                <div className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                  <CheckCircle className="w-4 h-4" />
+                  <span>Status: Verified</span>
+                </div>
+                {data.user?.kyc_status !== 'VERIFIED' && (
+                  <button
+                    type="button"
+                    onClick={handleApprove}
+                    disabled={actionLoading}
+                    className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl shadow-lg shadow-emerald-950/40 transition flex items-center space-x-1.5"
+                    title="Synchronize user KYC to verified"
+                  >
+                    {actionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                    <span>Confirm Full KYC</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={handleApprove}
+                disabled={actionLoading}
+                className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl shadow-lg shadow-emerald-950/40 transition flex items-center space-x-1.5"
+              >
+                {actionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                <span>Approve & Verify KYC</span>
+              </button>
             )}
 
             <button
@@ -804,18 +831,6 @@ export const HostKycModal: React.FC<HostKycModalProps> = ({
               <XCircle className="w-3.5 h-3.5" />
               <span>Reject / Revoke KYC</span>
             </button>
-
-            {data?.kyc?.status !== 'VERIFIED' && data?.user?.kyc_status !== 'VERIFIED' && (
-              <button
-                type="button"
-                onClick={handleApprove}
-                disabled={actionLoading}
-                className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl shadow-lg shadow-emerald-950/40 transition flex items-center space-x-1.5"
-              >
-                {actionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <CheckCircle className="w-3.5 h-3.5" />}
-                <span>Approve & Verify KYC</span>
-              </button>
-            )}
           </div>
         </div>
       </div>
