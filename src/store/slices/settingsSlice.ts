@@ -15,6 +15,7 @@ interface SettingsState {
   bikeConvenienceFeeInr: number;
   bikeConvenienceFeePercent: number;
   convenienceFeeInr: number;
+  securityDepositEnabled: boolean;
   refundableDepositInr: number;
   coverPlusFeeInr: number;
   standardCoverFeeInr: number;
@@ -38,6 +39,7 @@ const initialState: SettingsState = {
   bikeConvenienceFeeInr: 99,
   bikeConvenienceFeePercent: 3,
   convenienceFeeInr: 350,
+  securityDepositEnabled: true,
   refundableDepositInr: 1000,
   coverPlusFeeInr: 1919,
   standardCoverFeeInr: 499,
@@ -85,6 +87,9 @@ export const settingsSlice = createSlice({
         if (action.payload.convenience_fee_inr !== undefined) {
           state.convenienceFeeInr = action.payload.convenience_fee_inr;
         }
+        if (action.payload.security_deposit_enabled !== undefined) {
+          state.securityDepositEnabled = action.payload.security_deposit_enabled;
+        }
         if (action.payload.refundable_deposit_inr !== undefined) {
           state.refundableDepositInr = action.payload.refundable_deposit_inr;
         }
@@ -125,6 +130,9 @@ export const settingsSlice = createSlice({
         state.bikeConvenienceFeePercent = action.payload.bike_convenience_fee_percent ?? 3;
         if (action.payload.convenience_fee_inr !== undefined) {
           state.convenienceFeeInr = action.payload.convenience_fee_inr;
+        }
+        if (action.payload.security_deposit_enabled !== undefined) {
+          state.securityDepositEnabled = action.payload.security_deposit_enabled;
         }
         if (action.payload.refundable_deposit_inr !== undefined) {
           state.refundableDepositInr = action.payload.refundable_deposit_inr;

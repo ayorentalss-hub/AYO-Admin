@@ -35,6 +35,7 @@ export const SettingsView: React.FC = () => {
   const [carConvPercent, setCarConvPercent] = useState<string>('5');
   const [bikeConvFee, setBikeConvFee] = useState<string>('99');
   const [bikeConvPercent, setBikeConvPercent] = useState<string>('3');
+  const [depositEnabled, setDepositEnabled] = useState<boolean>(true);
   const [deposit, setDeposit] = useState<string>('1000');
   const [coverPlus, setCoverPlus] = useState<string>('1919');
   const [standardCover, setStandardCover] = useState<string>('499');
@@ -86,6 +87,9 @@ export const SettingsView: React.FC = () => {
       setBikeConvPercent(String((settingsState as any).bikeConvenienceFeePercent));
     }
 
+    if ((settingsState as any).securityDepositEnabled !== undefined) {
+      setDepositEnabled(Boolean((settingsState as any).securityDepositEnabled));
+    }
     if (refundableDepositInr !== undefined) {
       setDeposit(String(refundableDepositInr));
     }
@@ -167,6 +171,7 @@ export const SettingsView: React.FC = () => {
           bike_convenience_fee_percent: bikeConvPct,
           convenience_fee_inr: carConvInr,
           convenience_fee_percent: carConvPct,
+          security_deposit_enabled: depositEnabled,
           refundable_deposit_inr: depNum,
           cover_plus_fee_inr: cpNum,
           standard_cover_fee_inr: scNum,
@@ -513,26 +518,61 @@ export const SettingsView: React.FC = () => {
               <p className="text-[10px] text-slate-500">Charged on bike checkout (Fixed ₹ or % rate)</p>
             </div>
 
-            {/* Refundable Security Deposit */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">
-                Refundable Deposit (₹ INR)
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-bold text-xs">
-                  ₹
-                </span>
-                <input
-                  type="number"
-                  min="0"
-                  step="100"
-                  value={deposit}
-                  onChange={(e) => setDeposit(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-purple-500 transition"
-                  placeholder="e.g. 1000"
-                />
+            {/* Security Deposit Policy & Amount */}
+            <div className="md:col-span-2 p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-semibold text-slate-200">
+                    Security Deposit Policy (Mandatory Refundable Hold)
+                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    Control whether guests must pay a refundable security deposit at checkout
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${depositEnabled ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-slate-800 text-slate-400 border border-slate-700'}`}>
+                    {depositEnabled ? 'ENABLED (ON)' : 'DISABLED (OFF)'}
+                  </span>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={depositEnabled}
+                      onChange={(e) => setDepositEnabled(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                  </label>
+                </div>
               </div>
-              <p className="text-[10px] text-slate-500">Refundable security deposit (Pay Now or Pay Later)</p>
+
+              {depositEnabled ? (
+                <div className="pt-3 border-t border-slate-800 space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Security Deposit Amount (₹ INR)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-bold text-xs">
+                      ₹
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="100"
+                      value={deposit}
+                      onChange={(e) => setDeposit(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-emerald-500 transition"
+                      placeholder="e.g. 1000"
+                    />
+                  </div>
+                  <p className="text-[10px] text-emerald-400 font-medium">
+                    ✓ Guests will be charged ₹{deposit || 0} deposit at checkout (fully refundable 2-3 days post trip).
+                  </p>
+                </div>
+              ) : (
+                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
+                  ⚠️ Security Deposit is turned <strong>OFF</strong>. Guests will NOT be charged any security deposit during checkout, and it will not appear on booking invoices.
+                </div>
+              )}
             </div>
 
             {/* Cover PLUS Fee */}

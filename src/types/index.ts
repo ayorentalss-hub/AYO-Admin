@@ -105,6 +105,7 @@ export interface PlatformSettings {
   bike_convenience_fee_percent?: number;
   convenience_fee_inr?: number;
   convenience_fee_percent?: number;
+  security_deposit_enabled?: boolean;
   refundable_deposit_inr?: number;
   cover_plus_fee_inr?: number;
   standard_cover_fee_inr?: number;
