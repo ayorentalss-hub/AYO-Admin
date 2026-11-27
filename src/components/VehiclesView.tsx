@@ -21,6 +21,7 @@ import {
   UserCheck,
   Check,
   Eye,
+  Trash2,
 } from 'lucide-react';
 import type { VehicleDocument, VehicleItem, VehicleInspectDetails, VehiclePhotoMetaItem } from '../types';
 import { api } from '../api/client';
@@ -291,6 +292,32 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({ onRefreshStats }) =>
     }
   };
 
+  const handleDelete = (v: VehicleItem) => {
+    setConfirmState({
+      isOpen: true,
+      title: 'Delete Vehicle Listing',
+      message: `Are you sure you want to delete ${v.make} ${v.model} (${v.id.slice(0, 8)})? Only unverified vehicles with no bookings can be deleted.`,
+      confirmText: 'Delete Vehicle',
+      variant: 'danger',
+      action: async () => {
+        try {
+          setConfirmLoading(true);
+          await api.deleteVehicle(v.id);
+          setConfirmState((prev) => ({ ...prev, isOpen: false }));
+          notify('success', 'Vehicle Deleted', `${v.make} ${v.model} listing has been deleted.`);
+          fetchVehicles();
+          if (selectedVehicle?.id === v.id) setSelectedVehicle(null);
+          if (onRefreshStats) onRefreshStats();
+        } catch (err: any) {
+          setConfirmState((prev) => ({ ...prev, isOpen: false }));
+          notify('error', 'Delete Failed', err.message);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
+  };
+
   const formatRate = (rate?: number) => {
     if (!rate) return '₹0';
     return (rate / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
@@ -465,6 +492,15 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({ onRefreshStats }) =>
                     <span className="text-[10px] font-medium text-amber-400/90 px-2 py-1 bg-amber-500/10 rounded-lg border border-amber-500/20">
                       Draft (Not Submitted)
                     </span>
+                  )}
+                  {v.status !== 'ACTIVE' && (
+                    <button
+                      onClick={() => handleDelete(v)}
+                      className="p-2 bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/20 rounded-xl transition"
+                      title="Delete Unverified Listing"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   )}
                 </div>
               </div>
@@ -1045,9 +1081,23 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({ onRefreshStats }) =>
                   <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
                     Host Draft — Incomplete / Not Submitted Yet
                   </span>
+                  <button
+                    onClick={() => handleDelete(selectedVehicle)}
+                    className="px-4 py-2 text-xs font-bold text-rose-400 hover:text-white bg-rose-500/10 hover:bg-rose-600 border border-rose-500/20 rounded-xl transition flex items-center space-x-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
                 </div>
               ) : (
                 <div className="flex items-center space-x-3">
+                  <button
+                    onClick={() => handleDelete(selectedVehicle)}
+                    className="px-4 py-2 text-xs font-bold text-rose-400 hover:text-white bg-rose-500/10 hover:bg-rose-600 border border-rose-500/20 rounded-xl transition flex items-center space-x-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
                   <button
                     onClick={() => {
                       setRejectingVehicle(selectedVehicle);

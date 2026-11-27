@@ -155,6 +155,10 @@ export const api = {
     });
   },
 
+  deleteVehicle: async (id: string) => {
+    return request<any>(`/admin/vehicles/${id}`, { method: 'DELETE' });
+  },
+
   reviewVehiclePhoto: async (
     vehicleId: string,
     dto: { photo_url: string; status: 'APPROVED' | 'REJECTED'; reason?: string },
