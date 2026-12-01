@@ -38,6 +38,7 @@ export const SettingsView: React.FC = () => {
   const [depositEnabled, setDepositEnabled] = useState<boolean>(true);
   const [carDeposit, setCarDeposit] = useState<string>('1000');
   const [bikeDeposit, setBikeDeposit] = useState<string>('500');
+  const [razorpayAutoPayout, setRazorpayAutoPayout] = useState<boolean>(false);
   const [coverPlus, setCoverPlus] = useState<string>('1919');
   const [standardCover, setStandardCover] = useState<string>('499');
   const [unlimitedMultiplier, setUnlimitedMultiplier] = useState<string>('1.2');
@@ -98,6 +99,9 @@ export const SettingsView: React.FC = () => {
     }
     if ((settingsState as any).bikeRefundableDepositInr !== undefined) {
       setBikeDeposit(String((settingsState as any).bikeRefundableDepositInr));
+    }
+    if ((settingsState as any).razorpayAutoPayoutEnabled !== undefined) {
+      setRazorpayAutoPayout(Boolean((settingsState as any).razorpayAutoPayoutEnabled));
     }
     if (coverPlusFeeInr !== undefined) {
       setCoverPlus(String(coverPlusFeeInr));
@@ -182,6 +186,7 @@ export const SettingsView: React.FC = () => {
           car_refundable_deposit_inr: carDepNum,
           bike_refundable_deposit_inr: bikeDepNum,
           refundable_deposit_inr: carDepNum,
+          razorpay_auto_payout_enabled: razorpayAutoPayout,
           cover_plus_fee_inr: cpNum,
           standard_cover_fee_inr: scNum,
           unlimited_km_multiplier: multNum,
@@ -608,6 +613,39 @@ export const SettingsView: React.FC = () => {
                 <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
                   ⚠️ Security Deposit is turned <strong>OFF</strong>. Guests will NOT be charged any security deposit during checkout, and it will not appear on booking invoices.
                 </div>
+              )}
+            </div>
+
+            {/* Razorpay Auto-Payout & Deposit Refund Toggle */}
+            <div className="md:col-span-2 p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-semibold text-slate-200">
+                    Razorpay Automatic Payouts &amp; Deposit Refunds
+                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    ON: Customer refunds go directly to their original Razorpay payment account &amp; Host payouts use RazorpayX. OFF: Settle manually using UTR reference.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${razorpayAutoPayout ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'bg-slate-800 text-slate-400 border border-slate-700'}`}>
+                    {razorpayAutoPayout ? 'RAZORPAY AUTO (ON)' : 'MANUAL UTR (OFF)'}
+                  </span>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={razorpayAutoPayout}
+                      onChange={(e) => setRazorpayAutoPayout(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                  </label>
+                </div>
+              </div>
+              {(settingsState as any).razorpayxConfigured === false && razorpayAutoPayout && (
+                <p className="text-[10px] text-amber-400">
+                  Note: Customer deposit refunds will run automatically via Razorpay. For Host RazorpayX payouts, ensure RAZORPAYX_ACCOUNT_NUMBER is set on the backend server.
+                </p>
               )}
             </div>
 

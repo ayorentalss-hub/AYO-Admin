@@ -138,6 +138,19 @@ export const api = {
     });
   },
 
+  forfeitBookingDeposit: async (bookingId: string, reason: string) => {
+    return request<any>(`/admin/bookings/${bookingId}/forfeit-deposit`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  disbursePayoutViaRazorpay: async (payoutId: string) => {
+    return request<any>(`/admin/payouts/${payoutId}/disburse-razorpay`, {
+      method: 'POST',
+    });
+  },
+
   // Vehicles Fleet Management
   getPendingVehicles: async (page = 1, limit = 20) => {
     return request<{ items: VehicleItem[]; total: number; page: number; limit: number }>(

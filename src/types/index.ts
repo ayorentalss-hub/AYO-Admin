@@ -109,6 +109,8 @@ export interface PlatformSettings {
   refundable_deposit_inr?: number;
   car_refundable_deposit_inr?: number;
   bike_refundable_deposit_inr?: number;
+  razorpay_auto_payout_enabled?: boolean;
+  razorpayx_configured?: boolean;
   cover_plus_fee_inr?: number;
   standard_cover_fee_inr?: number;
   unlimited_km_multiplier?: number;

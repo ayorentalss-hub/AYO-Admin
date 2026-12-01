@@ -35,6 +35,7 @@ interface CompletedTrip {
   deposit_refund_id?: string | null;
   deposit_refunded_at?: string | null;
   deposit_refund_amount_paise?: number | null;
+  deposit_forfeit_reason?: string | null;
   split_type?: string;
   completed_at?: string;
   created_at?: string;
@@ -96,6 +97,13 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
   const [refundReason, setRefundReason] = useState('Trip completed cleanly - Security deposit refunded');
   const [refundReference, setRefundReference] = useState('');
 
+  // Forfeit / Cancel Customer Deposit Modal
+  const [forfeitTargetTrip, setForfeitTargetTrip] = useState<CompletedTrip | null>(null);
+  const [forfeitReason, setForfeitReason] = useState('');
+
+  // Razorpay Auto-Payout Mode from Settings
+  const [razorpayAutoMode, setRazorpayAutoMode] = useState(false);
+
   const fetchPayouts = async () => {
     try {
       setPayoutsLoading(true);
@@ -121,9 +129,17 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
     }
   };
 
+  const fetchSettingsMode = async () => {
+    try {
+      const s = await api.getSettings();
+      setRazorpayAutoMode(Boolean((s as any)?.razorpay_auto_payout_enabled));
+    } catch {}
+  };
+
   const refreshAll = () => {
     fetchCompletedTrips();
     fetchPayouts();
+    fetchSettingsMode();
     onRefreshStats?.();
   };
 
@@ -166,8 +182,11 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
   // Eligible completed trips (FULL payment split awaiting host payout OR unrefunded customer deposit)
   const eligibleTrips = completedTrips.filter((t) => {
     const needsHostPayout = t.split_type === 'FULL' && !alreadyPaidBookingIds.has(t.id);
-    const needsDepositRefund = (t.deposit_paise || 0) > 0 && t.deposit_refund_status !== 'REFUNDED';
-    return needsHostPayout || needsDepositRefund;
+    const needsDepositAction =
+      (t.deposit_paise || 0) > 0 &&
+      t.deposit_refund_status !== 'REFUNDED' &&
+      t.deposit_refund_status !== 'FORFEITED';
+    return needsHostPayout || needsDepositAction;
   });
 
   const filteredTrips = eligibleTrips.filter((t) => {
@@ -207,13 +226,20 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
         payoutId = created?.id;
       }
 
-      // 2. Mark as PAID immediately with entered UTR or auto manual reference
-      const ref = payoutReference.trim() || `MANUAL-UPI-${Date.now().toString().slice(-6)}`;
-      if (payoutId) {
-        await api.markPayoutPaid(payoutId, ref);
+      if (razorpayAutoMode && !payoutReference.trim() && payoutId) {
+        const res = await api.disbursePayoutViaRazorpay(payoutId);
+        showToast(
+          `Host payout of ${formatPrice(hostShare(payTargetTrip))} disbursed via RazorpayX!\nRef: ${res?.reference || payoutId}`,
+          'success',
+        );
+      } else {
+        // 2. Mark as PAID immediately with entered UTR or auto manual reference
+        const ref = payoutReference.trim() || `MANUAL-UPI-${Date.now().toString().slice(-6)}`;
+        if (payoutId) {
+          await api.markPayoutPaid(payoutId, ref);
+        }
+        showToast(`Host payout of ${formatPrice(hostShare(payTargetTrip))} marked as PAID!\nReference/UTR: ${ref}`, 'success');
       }
-
-      showToast(`Host payout of ${formatPrice(hostShare(payTargetTrip))} marked as PAID!\nReference/UTR: ${ref}`, 'success');
       setPayTargetTrip(null);
       setPayoutReference('');
       refreshAll();
@@ -273,6 +299,27 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
     }
   };
 
+  // Forfeit / Cancel Customer Security Deposit
+  const handleForfeitDeposit = async () => {
+    if (!forfeitTargetTrip) return;
+    if (!forfeitReason.trim() || forfeitReason.trim().length < 3) {
+      showToast('Please enter a clear reason for cancelling/forfeiting the deposit.', 'error');
+      return;
+    }
+    try {
+      setActionLoading(true);
+      await api.forfeitBookingDeposit(forfeitTargetTrip.id, forfeitReason.trim());
+      showToast('Security deposit cancelled/forfeited and customer notified.', 'success');
+      setForfeitTargetTrip(null);
+      setForfeitReason('');
+      refreshAll();
+    } catch (err: any) {
+      showToast(`Forfeit failed: ${err?.message || 'Server error'}`, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const totalPendingAmount = eligibleTrips
     .filter((t) => t.split_type === 'FULL' && !alreadyPaidBookingIds.has(t.id))
     .reduce((acc, t) => acc + hostShare(t), 0);
@@ -293,7 +340,18 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
             Review completed trips awaiting payment, verify host bank/UPI accounts, and disburse earnings with bank reference.
           </p>
         </div>
-        <button
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border ${
+              razorpayAutoMode
+                ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
+                : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+            }`}
+            title="Change this in Settings → Platform & Pricing Policies"
+          >
+            {razorpayAutoMode ? '⚡ Razorpay Auto Mode: ON' : '✍️ Manual UTR Mode: OFF'}
+          </span>
+          <button
           onClick={refreshAll}
           disabled={tripsLoading || payoutsLoading}
           className="flex items-center space-x-1.5 py-1.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300 hover:text-white transition w-fit"
@@ -301,6 +359,7 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
           <RefreshCw className={`w-3.5 h-3.5 ${tripsLoading || payoutsLoading ? 'animate-spin' : ''}`} />
           <span>Refresh Data</span>
         </button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -591,26 +650,45 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
                               );
                             })()}
 
-                            {/* Customer Deposit Refund Action */}
+                            {/* Customer Deposit Refund / Forfeit Actions */}
                             {(trip.deposit_paise || 0) > 0 && (
                               trip.deposit_refund_status === 'REFUNDED' ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
                                   <Check className="w-3 h-3" />
                                   Deposit Refunded ({formatPrice(trip.deposit_refund_amount_paise || trip.deposit_paise)})
                                 </span>
-                              ) : (
-                                <button
-                                  onClick={() => {
-                                    setRefundTargetTrip(trip);
-                                    setRefundAmountInr(String(Math.round((trip.deposit_paise || 0) / 100)));
-                                    setRefundReason('Trip completed cleanly - Security deposit refunded');
-                                    setRefundReference('');
-                                  }}
-                                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-950/40 transition inline-flex items-center gap-1.5"
+                              ) : trip.deposit_refund_status === 'FORFEITED' ? (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                                  title={trip.deposit_forfeit_reason || 'Deposit forfeited'}
                                 >
-                                  <span>Refund Deposit {formatPrice(trip.deposit_paise)}</span>
-                                  <span>↩</span>
-                                </button>
+                                  Deposit Cancelled / Forfeited
+                                </span>
+                              ) : (
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    onClick={() => {
+                                      setRefundTargetTrip(trip);
+                                      setRefundAmountInr(String(Math.round((trip.deposit_paise || 0) / 100)));
+                                      setRefundReason('Trip completed cleanly - Security deposit refunded');
+                                      setRefundReference('');
+                                    }}
+                                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-950/40 transition inline-flex items-center gap-1"
+                                  >
+                                    <span>Refund {formatPrice(trip.deposit_paise)}</span>
+                                    <span>↩</span>
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setForfeitTargetTrip(trip);
+                                      setForfeitReason('');
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30 transition"
+                                    title="Cancel / Forfeit security deposit due to vehicle damage or violation"
+                                  >
+                                    Cancel Deposit
+                                  </button>
+                                </div>
                               )
                             )}
                           </div>
@@ -1002,6 +1080,68 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
                 className="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40"
               >
                 {actionLoading ? 'Refunding...' : 'Confirm Refund ↩'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CANCEL / FORFEIT SECURITY DEPOSIT MODAL */}
+      {forfeitTargetTrip && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-rose-400" />
+                Cancel / Forfeit Security Deposit
+              </h3>
+              <button
+                onClick={() => setForfeitTargetTrip(null)}
+                className="text-zinc-500 hover:text-white text-xl font-bold"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-200 space-y-1">
+              <p>
+                Customer: <strong>{forfeitTargetTrip.customer_name || forfeitTargetTrip.customer?.name || 'Customer'}</strong>
+              </p>
+              <p>
+                Deposit Amount: <strong>{formatPrice(forfeitTargetTrip.deposit_paise)}</strong>
+              </p>
+              <p className="text-[11px] text-rose-300/90">
+                This will cancel the customer&apos;s security deposit refund (e.g., for vehicle damage) and notify the customer with the reason below.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">
+                Damage / Cancellation Reason *
+              </label>
+              <textarea
+                rows={3}
+                placeholder="e.g. Front bumper scratch / vehicle damage reported at checkout"
+                value={forfeitReason}
+                onChange={(e) => setForfeitReason(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500"
+                autoFocus
+              />
+            </div>
+
+            <div className="flex items-center justify-end space-x-3 pt-2">
+              <button
+                onClick={() => setForfeitTargetTrip(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300"
+              >
+                Back
+              </button>
+              <button
+                onClick={handleForfeitDeposit}
+                disabled={actionLoading || forfeitReason.trim().length < 3}
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-40"
+              >
+                {actionLoading ? 'Cancelling...' : 'Confirm Cancel Deposit'}
               </button>
             </div>
           </div>

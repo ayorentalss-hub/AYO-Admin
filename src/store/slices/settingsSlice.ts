@@ -19,6 +19,8 @@ interface SettingsState {
   refundableDepositInr: number;
   carRefundableDepositInr: number;
   bikeRefundableDepositInr: number;
+  razorpayAutoPayoutEnabled: boolean;
+  razorpayxConfigured: boolean;
   coverPlusFeeInr: number;
   standardCoverFeeInr: number;
   unlimitedKmMultiplier: number;
@@ -45,6 +47,8 @@ const initialState: SettingsState = {
   refundableDepositInr: 1000,
   carRefundableDepositInr: 1000,
   bikeRefundableDepositInr: 500,
+  razorpayAutoPayoutEnabled: false,
+  razorpayxConfigured: false,
   coverPlusFeeInr: 1919,
   standardCoverFeeInr: 499,
   unlimitedKmMultiplier: 1.2,
@@ -101,6 +105,12 @@ export const settingsSlice = createSlice({
           action.payload.car_refundable_deposit_inr ?? action.payload.refundable_deposit_inr ?? state.carRefundableDepositInr;
         state.bikeRefundableDepositInr =
           action.payload.bike_refundable_deposit_inr ?? state.bikeRefundableDepositInr;
+        if (action.payload.razorpay_auto_payout_enabled !== undefined) {
+          state.razorpayAutoPayoutEnabled = Boolean(action.payload.razorpay_auto_payout_enabled);
+        }
+        if (action.payload.razorpayx_configured !== undefined) {
+          state.razorpayxConfigured = Boolean(action.payload.razorpayx_configured);
+        }
         if (action.payload.cover_plus_fee_inr !== undefined) {
           state.coverPlusFeeInr = action.payload.cover_plus_fee_inr;
         }
@@ -149,6 +159,12 @@ export const settingsSlice = createSlice({
           action.payload.car_refundable_deposit_inr ?? action.payload.refundable_deposit_inr ?? state.carRefundableDepositInr;
         state.bikeRefundableDepositInr =
           action.payload.bike_refundable_deposit_inr ?? state.bikeRefundableDepositInr;
+        if (action.payload.razorpay_auto_payout_enabled !== undefined) {
+          state.razorpayAutoPayoutEnabled = Boolean(action.payload.razorpay_auto_payout_enabled);
+        }
+        if (action.payload.razorpayx_configured !== undefined) {
+          state.razorpayxConfigured = Boolean(action.payload.razorpayx_configured);
+        }
         if (action.payload.cover_plus_fee_inr !== undefined) {
           state.coverPlusFeeInr = action.payload.cover_plus_fee_inr;
         }
