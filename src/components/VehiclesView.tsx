@@ -468,25 +468,25 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({ onRefreshStats }) =>
                   </button>
 
                   {v.status !== 'ACTIVE' && v.status !== 'DRAFT' && (
-                    <>
-                      <button
-                        onClick={() => handleApprove(v)}
-                        className="p-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shadow-md shadow-emerald-950/30 transition"
-                        title="Approve Listing"
-                      >
-                        <CheckCircle className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => {
-                          setRejectingVehicle(v);
-                          setRejectReason('');
-                        }}
-                        className="p-2 bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30 rounded-xl transition"
-                        title="Reject Listing"
-                      >
-                        <XCircle className="w-4 h-4" />
-                      </button>
-                    </>
+                    <button
+                      onClick={() => handleApprove(v)}
+                      className="p-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shadow-md shadow-emerald-950/30 transition"
+                      title="Approve Listing"
+                    >
+                      <CheckCircle className="w-4 h-4" />
+                    </button>
+                  )}
+                  {v.status !== 'DRAFT' && v.status !== 'REJECTED' && (
+                    <button
+                      onClick={() => {
+                        setRejectingVehicle(v);
+                        setRejectReason('');
+                      }}
+                      className="p-2 bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30 rounded-xl transition"
+                      title="Reject Listing"
+                    >
+                      <XCircle className="w-4 h-4" />
+                    </button>
                   )}
                   {v.status === 'DRAFT' && (
                     <span className="text-[10px] font-medium text-amber-400/90 px-2 py-1 bg-amber-500/10 rounded-lg border border-amber-500/20">
