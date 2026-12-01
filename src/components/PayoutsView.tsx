@@ -30,6 +30,11 @@ interface CompletedTrip {
   vehicle_registration_number?: string;
   rent_paise?: number;
   platform_fee_paise?: number;
+  deposit_paise?: number;
+  deposit_refund_status?: string;
+  deposit_refund_id?: string | null;
+  deposit_refunded_at?: string | null;
+  deposit_refund_amount_paise?: number | null;
   split_type?: string;
   completed_at?: string;
   created_at?: string;
@@ -84,6 +89,12 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
   // Mark Paid for existing payout item
   const [targetPayout, setTargetPayout] = useState<PayoutItem | null>(null);
   const [markPaidRef, setMarkPaidRef] = useState('');
+
+  // Refund Customer Deposit Modal
+  const [refundTargetTrip, setRefundTargetTrip] = useState<CompletedTrip | null>(null);
+  const [refundAmountInr, setRefundAmountInr] = useState('');
+  const [refundReason, setRefundReason] = useState('Trip completed cleanly - Security deposit refunded');
+  const [refundReference, setRefundReference] = useState('');
 
   const fetchPayouts = async () => {
     try {
@@ -152,10 +163,12 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
       .filter(Boolean)
   );
 
-  // Eligible completed trips (FULL payment split & not yet settled)
-  const eligibleTrips = completedTrips.filter(
-    (t) => t.split_type === 'FULL' && !alreadyPaidBookingIds.has(t.id)
-  );
+  // Eligible completed trips (FULL payment split awaiting host payout OR unrefunded customer deposit)
+  const eligibleTrips = completedTrips.filter((t) => {
+    const needsHostPayout = t.split_type === 'FULL' && !alreadyPaidBookingIds.has(t.id);
+    const needsDepositRefund = (t.deposit_paise || 0) > 0 && t.deposit_refund_status !== 'REFUNDED';
+    return needsHostPayout || needsDepositRefund;
+  });
 
   const filteredTrips = eligibleTrips.filter((t) => {
     if (!tripsSearch.trim()) return true;
@@ -228,7 +241,41 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
     }
   };
 
-  const totalPendingAmount = eligibleTrips.reduce((acc, t) => acc + hostShare(t), 0);
+  // Refund Customer Security Deposit
+  const handleRefundDeposit = async () => {
+    if (!refundTargetTrip) return;
+    const maxInr = Math.round((refundTargetTrip.deposit_paise || 0) / 100);
+    const parsedInr = refundAmountInr.trim() ? Number(refundAmountInr) : maxInr;
+    if (isNaN(parsedInr) || parsedInr <= 0 || parsedInr > maxInr) {
+      showToast(`Please enter a valid refund amount between ₹1 and ₹${maxInr}.`, 'error');
+      return;
+    }
+
+    try {
+      setActionLoading(true);
+      const res = await api.refundBookingDeposit(refundTargetTrip.id, {
+        amount_paise: Math.round(parsedInr * 100),
+        reason: refundReason.trim() || 'Trip completed - Security deposit refunded',
+        reference: refundReference.trim() || undefined,
+      });
+      showToast(
+        `Customer security deposit of ₹${parsedInr} refunded!\nRefund Ref: ${res?.refund_id || 'Done'}`,
+        'success',
+      );
+      setRefundTargetTrip(null);
+      setRefundAmountInr('');
+      setRefundReference('');
+      refreshAll();
+    } catch (err: any) {
+      showToast(`Deposit refund failed: ${err?.message || 'Server error'}`, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const totalPendingAmount = eligibleTrips
+    .filter((t) => t.split_type === 'FULL' && !alreadyPaidBookingIds.has(t.id))
+    .reduce((acc, t) => acc + hostShare(t), 0);
   const totalSettledAmount = payouts
     .filter((p) => p.status === 'PAID')
     .reduce((acc, p) => acc + (p.amount_paise || (p as any).amountPaise || 0), 0);
@@ -485,47 +532,88 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
 
                         {/* Action */}
                         <td className="py-3 px-4 text-right">
-                          {(() => {
-                            const existingPayout = payoutsByBookingId.get(trip.id);
-                            if (existingPayout && existingPayout.status === 'PENDING') {
+                          <div className="flex flex-col items-end gap-1.5">
+                            {(() => {
+                              const isHostAlreadyPaid = alreadyPaidBookingIds.has(trip.id);
+                              const existingPayout = payoutsByBookingId.get(trip.id);
+                              if (isHostAlreadyPaid) {
+                                return (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                    <Check className="w-3 h-3" />
+                                    Host Paid
+                                  </span>
+                                );
+                              }
+                              if (trip.split_type !== 'FULL') {
+                                return (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-medium bg-zinc-800 text-zinc-400 border border-zinc-700">
+                                    Cash at Pickup
+                                  </span>
+                                );
+                              }
+                              if (existingPayout && existingPayout.status === 'PENDING') {
+                                return (
+                                  <button
+                                    onClick={() => {
+                                      setTargetPayout(existingPayout);
+                                      setMarkPaidRef('');
+                                    }}
+                                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-zinc-950 shadow-md transition inline-flex items-center gap-1.5"
+                                    title="Payout record created but pending UTR. Click to record banking UTR reference and complete settlement."
+                                  >
+                                    <span>Record UTR (Pending)</span>
+                                    <span>→</span>
+                                  </button>
+                                );
+                              }
+                              if (isVerified) {
+                                return (
+                                  <button
+                                    onClick={() => {
+                                      setPayTargetTrip(trip);
+                                      setPayoutReference('');
+                                    }}
+                                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 transition inline-flex items-center gap-1.5"
+                                  >
+                                    <span>Pay Host {formatPrice(due)}</span>
+                                    <span>→</span>
+                                  </button>
+                                );
+                              }
                               return (
                                 <button
-                                  onClick={() => {
-                                    setTargetPayout(existingPayout);
-                                    setMarkPaidRef('');
-                                  }}
-                                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-zinc-950 shadow-md transition inline-flex items-center gap-1.5"
-                                  title="Payout record created but pending UTR. Click to record banking UTR reference and complete settlement."
+                                  disabled
+                                  className="px-3.5 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-800 text-zinc-500 border border-zinc-700/60 cursor-not-allowed"
+                                  title="Payout is locked because Host KYC / Bank details are unverified. Please verify in Users & KYC first."
                                 >
-                                  <span>Record UTR (Pending)</span>
-                                  <span>→</span>
+                                  Verify Bank First
                                 </button>
                               );
-                            }
-                            if (isVerified) {
-                              return (
+                            })()}
+
+                            {/* Customer Deposit Refund Action */}
+                            {(trip.deposit_paise || 0) > 0 && (
+                              trip.deposit_refund_status === 'REFUNDED' ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                                  <Check className="w-3 h-3" />
+                                  Deposit Refunded ({formatPrice(trip.deposit_refund_amount_paise || trip.deposit_paise)})
+                                </span>
+                              ) : (
                                 <button
                                   onClick={() => {
-                                    setPayTargetTrip(trip);
-                                    setPayoutReference('');
+                                    setRefundTargetTrip(trip);
+                                    setRefundAmountInr(String(Math.round((trip.deposit_paise || 0) / 100)));
+                                    setRefundReason('Trip completed cleanly - Security deposit refunded');
+                                    setRefundReference('');
                                   }}
-                                  className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 transition inline-flex items-center gap-1.5"
+                                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-950/40 transition inline-flex items-center gap-1.5"
                                 >
-                                  <span>Pay {formatPrice(due)}</span>
-                                  <span>→</span>
+                                  <span>Refund Deposit {formatPrice(trip.deposit_paise)}</span>
+                                  <span>↩</span>
                                 </button>
-                              );
-                            }
-                            return (
-                              <button
-                                disabled
-                                className="px-3.5 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-800 text-zinc-500 border border-zinc-700/60 cursor-not-allowed"
-                                title="Payout is locked because Host KYC / Bank details are unverified. Please verify in Users & KYC first."
-                              >
-                                Verify Bank First
-                              </button>
-                            );
-                          })()}
+                              )
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -812,6 +900,108 @@ export const PayoutsView: React.FC<PayoutsViewProps> = ({ onRefreshStats }) => {
                 className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40"
               >
                 {actionLoading ? 'Saving...' : 'Mark as PAID ✓'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* REFUND CUSTOMER SECURITY DEPOSIT MODAL */}
+      {refundTargetTrip && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-blue-400" />
+                Refund Customer Security Deposit
+              </h3>
+              <button
+                onClick={() => setRefundTargetTrip(null)}
+                className="text-zinc-500 hover:text-white text-xl font-bold"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">Customer:</span>
+                <span className="font-bold text-white">
+                  {refundTargetTrip.customer_name || refundTargetTrip.customer?.name || 'Customer'}{' '}
+                  {refundTargetTrip.customer_phone || refundTargetTrip.customer?.phone
+                    ? `(${refundTargetTrip.customer_phone || refundTargetTrip.customer?.phone})`
+                    : ''}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">Vehicle:</span>
+                <span className="font-semibold text-zinc-200">
+                  {refundTargetTrip.vehicle_name || refundTargetTrip.vehicle?.name || 'Vehicle'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-zinc-800 pt-2">
+                <span className="text-zinc-400">Collected Security Deposit:</span>
+                <span className="text-sm font-black text-blue-400">
+                  {formatPrice(refundTargetTrip.deposit_paise)}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">
+                  Refund Amount (₹ INR) *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={Math.round((refundTargetTrip.deposit_paise || 0) / 100)}
+                  value={refundAmountInr}
+                  onChange={(e) => setRefundAmountInr(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500 font-mono"
+                />
+                <p className="text-[10px] text-zinc-500 mt-1">
+                  Default is full deposit. Reduce only if deducting for damage or late return.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">
+                  Refund Note / Reason
+                </label>
+                <input
+                  type="text"
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">
+                  Manual UTR / Reference (Optional — leave blank for automatic Razorpay refund)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Leave blank to refund via Razorpay automatically"
+                  value={refundReference}
+                  onChange={(e) => setRefundReference(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-blue-500 font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end space-x-3 pt-2">
+              <button
+                onClick={() => setRefundTargetTrip(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleRefundDeposit}
+                disabled={actionLoading}
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40"
+              >
+                {actionLoading ? 'Refunding...' : 'Confirm Refund ↩'}
               </button>
             </div>
           </div>

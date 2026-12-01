@@ -17,6 +17,8 @@ interface SettingsState {
   convenienceFeeInr: number;
   securityDepositEnabled: boolean;
   refundableDepositInr: number;
+  carRefundableDepositInr: number;
+  bikeRefundableDepositInr: number;
   coverPlusFeeInr: number;
   standardCoverFeeInr: number;
   unlimitedKmMultiplier: number;
@@ -41,6 +43,8 @@ const initialState: SettingsState = {
   convenienceFeeInr: 350,
   securityDepositEnabled: true,
   refundableDepositInr: 1000,
+  carRefundableDepositInr: 1000,
+  bikeRefundableDepositInr: 500,
   coverPlusFeeInr: 1919,
   standardCoverFeeInr: 499,
   unlimitedKmMultiplier: 1.2,
@@ -93,6 +97,10 @@ export const settingsSlice = createSlice({
         if (action.payload.refundable_deposit_inr !== undefined) {
           state.refundableDepositInr = action.payload.refundable_deposit_inr;
         }
+        state.carRefundableDepositInr =
+          action.payload.car_refundable_deposit_inr ?? action.payload.refundable_deposit_inr ?? state.carRefundableDepositInr;
+        state.bikeRefundableDepositInr =
+          action.payload.bike_refundable_deposit_inr ?? state.bikeRefundableDepositInr;
         if (action.payload.cover_plus_fee_inr !== undefined) {
           state.coverPlusFeeInr = action.payload.cover_plus_fee_inr;
         }
@@ -137,6 +145,10 @@ export const settingsSlice = createSlice({
         if (action.payload.refundable_deposit_inr !== undefined) {
           state.refundableDepositInr = action.payload.refundable_deposit_inr;
         }
+        state.carRefundableDepositInr =
+          action.payload.car_refundable_deposit_inr ?? action.payload.refundable_deposit_inr ?? state.carRefundableDepositInr;
+        state.bikeRefundableDepositInr =
+          action.payload.bike_refundable_deposit_inr ?? state.bikeRefundableDepositInr;
         if (action.payload.cover_plus_fee_inr !== undefined) {
           state.coverPlusFeeInr = action.payload.cover_plus_fee_inr;
         }

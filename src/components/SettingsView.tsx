@@ -36,7 +36,8 @@ export const SettingsView: React.FC = () => {
   const [bikeConvFee, setBikeConvFee] = useState<string>('99');
   const [bikeConvPercent, setBikeConvPercent] = useState<string>('3');
   const [depositEnabled, setDepositEnabled] = useState<boolean>(true);
-  const [deposit, setDeposit] = useState<string>('1000');
+  const [carDeposit, setCarDeposit] = useState<string>('1000');
+  const [bikeDeposit, setBikeDeposit] = useState<string>('500');
   const [coverPlus, setCoverPlus] = useState<string>('1919');
   const [standardCover, setStandardCover] = useState<string>('499');
   const [unlimitedMultiplier, setUnlimitedMultiplier] = useState<string>('1.2');
@@ -90,8 +91,13 @@ export const SettingsView: React.FC = () => {
     if ((settingsState as any).securityDepositEnabled !== undefined) {
       setDepositEnabled(Boolean((settingsState as any).securityDepositEnabled));
     }
-    if (refundableDepositInr !== undefined) {
-      setDeposit(String(refundableDepositInr));
+    if ((settingsState as any).carRefundableDepositInr !== undefined) {
+      setCarDeposit(String((settingsState as any).carRefundableDepositInr));
+    } else if (refundableDepositInr !== undefined) {
+      setCarDeposit(String(refundableDepositInr));
+    }
+    if ((settingsState as any).bikeRefundableDepositInr !== undefined) {
+      setBikeDeposit(String((settingsState as any).bikeRefundableDepositInr));
     }
     if (coverPlusFeeInr !== undefined) {
       setCoverPlus(String(coverPlusFeeInr));
@@ -150,13 +156,14 @@ export const SettingsView: React.FC = () => {
     const carConvPct = parseFloat(carConvPercent);
     const bikeConvInr = parseInt(bikeConvFee, 10);
     const bikeConvPct = parseFloat(bikeConvPercent);
-    const depNum = parseInt(deposit, 10);
+    const carDepNum = parseInt(carDeposit, 10);
+    const bikeDepNum = parseInt(bikeDeposit, 10);
     const cpNum = parseInt(coverPlus, 10);
     const scNum = parseInt(standardCover, 10);
     const multNum = parseFloat(unlimitedMultiplier);
     const kmNum = parseInt(extraKmRate, 10);
 
-    if (isNaN(carConvInr) || isNaN(bikeConvInr) || isNaN(depNum) || isNaN(cpNum) || isNaN(scNum) || isNaN(multNum) || isNaN(kmNum)) {
+    if (isNaN(carConvInr) || isNaN(bikeConvInr) || isNaN(carDepNum) || isNaN(bikeDepNum) || isNaN(cpNum) || isNaN(scNum) || isNaN(multNum) || isNaN(kmNum)) {
       setPricingError('Please enter valid numeric values for all pricing fields.');
       setPricingSaving(false);
       return;
@@ -172,7 +179,9 @@ export const SettingsView: React.FC = () => {
           convenience_fee_inr: carConvInr,
           convenience_fee_percent: carConvPct,
           security_deposit_enabled: depositEnabled,
-          refundable_deposit_inr: depNum,
+          car_refundable_deposit_inr: carDepNum,
+          bike_refundable_deposit_inr: bikeDepNum,
+          refundable_deposit_inr: carDepNum,
           cover_plus_fee_inr: cpNum,
           standard_cover_fee_inr: scNum,
           unlimited_km_multiplier: multNum,
@@ -546,27 +555,54 @@ export const SettingsView: React.FC = () => {
               </div>
 
               {depositEnabled ? (
-                <div className="pt-3 border-t border-slate-800 space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-300">
-                    Security Deposit Amount (₹ INR)
-                  </label>
-                  <div className="relative">
-                    <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-bold text-xs">
-                      ₹
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="100"
-                      value={deposit}
-                      onChange={(e) => setDeposit(e.target.value)}
-                      className="w-full pl-8 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-emerald-500 transition"
-                      placeholder="e.g. 1000"
-                    />
+                <div className="pt-3 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+                      <Car className="w-3.5 h-3.5 text-blue-400" />
+                      <span>Car Security Deposit (₹ INR)</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-bold text-xs">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="100"
+                        value={carDeposit}
+                        onChange={(e) => setCarDeposit(e.target.value)}
+                        className="w-full pl-8 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-emerald-500 transition"
+                        placeholder="e.g. 1000"
+                      />
+                    </div>
+                    <p className="text-[10px] text-emerald-400 font-medium">
+                      ✓ Car guests pay ₹{carDeposit || 0} deposit (refundable post trip).
+                    </p>
                   </div>
-                  <p className="text-[10px] text-emerald-400 font-medium">
-                    ✓ Guests will be charged ₹{deposit || 0} deposit at checkout (fully refundable 2-3 days post trip).
-                  </p>
+
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+                      <Bike className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Bike Security Deposit (₹ INR)</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-bold text-xs">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="50"
+                        value={bikeDeposit}
+                        onChange={(e) => setBikeDeposit(e.target.value)}
+                        className="w-full pl-8 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-emerald-500 transition"
+                        placeholder="e.g. 500"
+                      />
+                    </div>
+                    <p className="text-[10px] text-emerald-400 font-medium">
+                      ✓ Bike guests pay ₹{bikeDeposit || 0} deposit (refundable post trip).
+                    </p>
+                  </div>
                 </div>
               ) : (
                 <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">

@@ -107,6 +107,8 @@ export interface PlatformSettings {
   convenience_fee_percent?: number;
   security_deposit_enabled?: boolean;
   refundable_deposit_inr?: number;
+  car_refundable_deposit_inr?: number;
+  bike_refundable_deposit_inr?: number;
   cover_plus_fee_inr?: number;
   standard_cover_fee_inr?: number;
   unlimited_km_multiplier?: number;

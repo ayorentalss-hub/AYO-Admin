@@ -128,6 +128,16 @@ export const api = {
     return request<any>('/admin/refunds/retry', { method: 'POST' });
   },
 
+  refundBookingDeposit: async (
+    bookingId: string,
+    body?: { amount_paise?: number; reason?: string; reference?: string },
+  ) => {
+    return request<any>(`/admin/bookings/${bookingId}/refund-deposit`, {
+      method: 'POST',
+      body: JSON.stringify(body || {}),
+    });
+  },
+
   // Vehicles Fleet Management
   getPendingVehicles: async (page = 1, limit = 20) => {
     return request<{ items: VehicleItem[]; total: number; page: number; limit: number }>(
